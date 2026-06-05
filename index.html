@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>汉字消消乐 - 快乐识字</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.1.0/style.css" />
+    <style>
+        :root {
+            --bg-color: #f7f9fc;
+            --card-bg: #ffffff;
+            --primary-color: #ff8fab;
+            --accent-color: #72efdd;
+            --text-main: #5d5d5d;
+            --grid-line: #ffcfd2;
+            --success-color: #4caf50;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--bg-color);
+            font-family: "LXGW WenKai Screen", "Microsoft YaHei", sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: var(--text-main);
+            touch-action: manipulation;
+        }
+
+        /* 顶部状态栏 */
+        .header {
+            width: 100%;
+            padding: 20px 0;
+            background: #fff;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            text-align: center;
+            border-bottom-left-radius: 30px;
+            border-bottom-right-radius: 30px;
+        }
+
+        h1 { margin: 0; font-size: 28px; color: var(--primary-color); letter-spacing: 2px; }
+        
+        .progress-box {
+            font-size: 16px;
+            margin-top: 8px;
+            color: #888;
+        }
+
+        /* 游戏主区域 */
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+            gap: 15px;
+            width: 95%;
+            max-width: 700px;
+            padding: 25px 10px;
+            perspective: 1000px;
+        }
+
+        /* 汉字卡片样式 */
+        .card-container {
+            width: 90px;
+            height: 125px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            justify-self: center;
+        }
+
+        .pinyin-label {
+            font-size: 14px;
+            height: 20px;
+            color: #ff758c;
+            font-weight: bold;
+        }
+
+        .mizige {
+            width: 70px;
+            height: 70px;
+            background: var(--card-bg);
+            border: 2px solid var(--grid-line);
+            border-radius: 12px;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 42px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 var(--grid-line);
+            background-image: 
+                linear-gradient(to right, transparent 49%, var(--grid-line) 50%, transparent 51%),
+                linear-gradient(to bottom, transparent 49%, var(--grid-line) 50%, transparent 51%),
+                linear-gradient(45deg, transparent 49.5%, var(--grid-line) 50%, transparent 50.5%),
+                linear-gradient(-45deg, transparent 49.5%, var(--grid-line) 50%, transparent 50.5%);
+        }
+
+        .mizige:active { transform: translateY(3px); box-shadow: none; }
+
+        .listening {
+            border-color: var(--accent-color) !important;
+            box-shadow: 0 0 15px var(--accent-color) !important;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .speaker-icon {
+            margin-top: 5px;
+            font-size: 18px;
+            cursor: pointer;
+            opacity: 0.7;
+        }
+
+        /* 消除动画 */
+        .vanish {
+            transform: scale(0) rotate(180deg);
+            opacity: 0;
+        }
+
+        /* 底部导航 */
+        .nav-bar {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            height: 80px;
+            background: #fff;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            border-top-left-radius: 25px;
+            border-top-right-radius: 25px;
+            box-shadow: 0 -4px 10px rgba(0,0,0,0.03);
+        }
+
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 50px;
+            font-size: 16px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .btn-prev { background: #e0e0e0; color: #666; }
+        .btn-next { background: var(--primary-color); color: #fff; box-shadow: 0 4px 0 #fb6f92; }
+
+        /* 抖动动画 */
+        .shake { animation: shake 0.4s; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+
+        /* 奖励弹窗 */
+        #modal {
+            display: none;
+            position: fixed;
+            top:0; left:0; width:100%; height:100%;
+            background: rgba(255,255,255,0.9);
+            z-index: 100;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .trophy-3d {
+            font-size: 100px;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0) rotateY(0); }
+            50% { transform: translateY(-20px) rotateY(180deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>汉字消消乐</h1>
+    <div class="progress-box" id="page-info">正在加载...</div>
+</div>
+
+<div id="game-board"></div>
+
+<div class="nav-bar">
+    <button class="btn btn-prev" onclick="changePage(-1)">上一页</button>
+    <div id="hint-text">点击汉字读一读</div>
+    <button class="btn btn-next" onclick="changePage(1)">下一页</button>
+</div>
+
+<div id="modal">
+    <div class="trophy-3d">🏆</div>
+    <h2 id="modal-title" style="color:var(--primary-color)">真棒！</h2>
+    <p id="modal-msg">你已经认会了这一页所有的字！</p>
+    <button class="btn btn-next" onclick="closeModal()">继续闯关</button>
+</div>
+
+<script>
+/**
+ * 汉字数据与拼音映射 (90字固定)
+ * 町 (dīng) 已按要求特殊处理
+ */
+const DATA = [
+    // 第一页 (37字)
+    { "char": "一", "py": "yī" }, { "char": "二", "py": "èr" }, { "char": "三", "py": "sān" }, { "char": "四", "py": "sì" }, { "char": "五", "py": "wǔ" },
+    { "char": "六", "py": "liù" }, { "char": "七", "py": "qī" }, { "char": "八", "py": "bā" }, { "char": "九", "py": "jiǔ" }, { "char": "十", "py": "shí" },
+    { "char": "山", "py": "shān" }, { "char": "木", "py": "mù" }, { "char": "寸", "py": "cùn" }, { "char": "村", "py": "cūn" }, { "char": "人", "py": "rén" },
+    { "char": "大", "py": "dà" }, { "char": "天", "py": "tiān" }, { "char": "地", "py": "dì" }, { "char": "我", "py": "wǒ" }, { "char": "今", "py": "jīn" },
+    { "char": "年", "py": "nián" }, { "char": "你", "py": "nǐ" }, { "char": "也", "py": "yě" }, { "char": "他", "py": "tā" }, { "char": "了", "py": "le" },
+    { "char": "子", "py": "zǐ" }, { "char": "字", "py": "zì" }, { "char": "学", "py": "xué" }, { "char": "入", "py": "rù" }, { "char": "门", "py": "mén" },
+    { "char": "们", "py": "men" }, { "char": "日", "py": "rì" }, { "char": "月", "py": "yuè" }, { "char": "火", "py": "huǒ" }, { "char": "水", "py": "shuǐ" },
+    { "char": "川", "py": "chuān" }, { "char": "雨", "py": "yǔ" },
+
+    // 第二页 (28字)
+    { "char": "父", "py": "fù" }, { "char": "母", "py": "mǔ" }, { "char": "来", "py": "lái" }, { "char": "去", "py": "qù" }, { "char": "森", "py": "sēn" },
+    { "char": "林", "py": "lín" }, { "char": "上", "py": "shàng" }, { "char": "下", "py": "xià" }, { "char": "教", "py": "jiào" }, { "char": "室", "py": "shì" },
+    { "char": "宝", "py": "bǎo" }, { "char": "贝", "py": "bèi" }, { "char": "婴", "py": "yīng" }, { "char": "儿", "py": "ér" }, { "char": "樱", "py": "yīng" },
+    { "char": "花", "py": "huā" }, { "char": "本", "py": "běn" }, { "char": "丁", "py": "dīng" }, { "char": "町", "py": "dīng" }, { "char": "番", "py": "fān" },
+    { "char": "号", "py": "hào" }, { "char": "神", "py": "shén" }, { "char": "社", "py": "shè" }, { "char": "农", "py": "nóng" }, { "char": "园", "py": "yuán" },
+    { "char": "万", "py": "wàn" }, { "char": "什", "py": "shén" }, { "char": "么", "py": "me" },
+
+    // 第三页 (25字)
+    { "char": "春", "py": "chūn" }, { "char": "夏", "py": "xià" }, { "char": "秋", "py": "qiū" }, { "char": "冬", "py": "dōng" }, { "char": "米", "py": "mǐ" },
+    { "char": "瓜", "py": "guā" }, { "char": "苗", "py": "miáo" }, { "char": "心", "py": "xīn" }, { "char": "中", "py": "zhōng" }, { "char": "深", "py": "shēn" },
+    { "char": "浅", "py": "qiǎn" }, { "char": "组", "py": "zǔ" }, { "char": "鸟", "py": "niǎo" }, { "char": "鸣", "py": "míng" }, { "char": "休", "py": "xiū" },
+    { "char": "息", "py": "xī" }, { "char": "古", "py": "gǔ" }, { "char": "画", "py": "huà" }, { "char": "左", "py": "zuǒ" }, { "char": "右", "py": "yòu" },
+    { "char": "羽", "py": "yǔ" }, { "char": "毛", "py": "máo" }, { "char": "没", "py": "méi" }, { "char": "有", "py": "yǒu" }, { "char": "鹅", "py": "é" }
+];
+
+// 拼音归一化映射表（模糊匹配核心）
+const FUZZY_MAP = {
+    'zh':'z', 'ch':'c', 'sh':'s', 'l':'n', 'ang':'an', 'eng':'en', 'ing':'in'
+};
+
+// 分页逻辑
+const PAGES = [DATA.slice(0, 37), DATA.slice(37, 65), DATA.slice(65, 90)];
+let currentPage = 0;
+let clearedSet = new Set(JSON.parse(localStorage.getItem('hanzi_progress')) || []);
+
+// 语音识别初始化
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+if (SpeechRecognition) {
+    recognition = new SpeechRecognition();
+    recognition.lang = 'zh-CN';
+    recognition.interimResults = false;
+}
+
+// 音效生成器 (Web Audio API)
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playSuccessSound() {
+    const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+    notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0, audioCtx.currentTime + i * 0.1);
+        gain.gain.linearRampToValueAtTime(0.2, audioCtx.currentTime + i * 0.1 + 0.05);
+        gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + i * 0.1 + 0.2);
+        osc.start(audioCtx.currentTime + i * 0.1);
+        osc.stop(audioCtx.currentTime + i * 0.1 + 0.2);
+    });
+}
+
+function playErrorSound() {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.3);
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.3);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.3);
+}
+
+// 模糊匹配算法
+function isMatch(inputChar, targetObj) {
+    if (inputChar === targetObj.char) return true;
+    
+    // 简单的拼音模拟匹配（由于前端不带大词典，此处主要判断识别出的字是否与目标字同音）
+    // 在实际 Web Speech API 中，识别出来的是汉字，所以我们对比它们的拼音属性
+    const inputObj = DATA.find(d => d.char === inputChar);
+    if (!inputObj) return false;
+
+    let s1 = inputObj.py.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); // 去声调
+    let s2 = targetObj.py.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+    // 基础同音匹配
+    if (s1 === s2) return true;
+
+    // 模糊匹配 (平翘舌、鼻音)
+    Object.keys(FUZZY_MAP).forEach(key => {
+        s1 = s1.replace(key, FUZZY_MAP[key]);
+        s2 = s2.replace(key, FUZZY_MAP[key]);
+    });
+    
+    return s1 === s2;
+}
+
+// 核心渲染函数
+function render() {
+    const board = document.getElementById('game-board');
+    board.innerHTML = '';
+    const currentList = PAGES[currentPage];
+    let pageDone = true;
+
+    currentList.forEach((item) => {
+        if (clearedSet.has(item.char)) return;
+        pageDone = false;
+
+        const container = document.createElement('div');
+        container.className = 'card-container';
+        container.innerHTML = `
+            <div class="pinyin-label">${item.py}</div>
+            <div class="mizige" onclick="handleSpeak('${item.char}', this)">${item.char}</div>
+            <div class="speaker-icon" onclick="playTts('${item.char}')">🔊</div>
+        `;
+        board.appendChild(container);
+    });
+
+    document.getElementById('page-info').innerText = `第 ${currentPage + 1} 页 / 共 3 页 (本页剩余: ${currentList.filter(i=>!clearedSet.has(i.char)).length} 字)`;
+    
+    if (pageDone) showPageClearEffect();
+}
+
+let isProcessing = false;
+function handleSpeak(char, el) {
+    if (isProcessing || !recognition) return;
+    isProcessing = true;
+    
+    el.classList.add('listening');
+    document.getElementById('hint-text').innerText = "正在听...";
+    
+    recognition.start();
+
+    // 5秒超时
+    let timer = setTimeout(() => {
+        recognition.stop();
+        finish();
+    }, 5000);
+
+    recognition.onresult = (e) => {
+        clearTimeout(timer);
+        const result = e.results[0][0].transcript;
+        const targetObj = DATA.find(d => d.char === char);
+
+        if (isMatch(result, targetObj)) {
+            playSuccessSound();
+            el.parentElement.classList.add('vanish');
+            setTimeout(() => {
+                clearedSet.add(char);
+                localStorage.setItem('hanzi_progress', JSON.stringify([...clearedSet]));
+                render();
+            }, 400);
+        } else {
+            playErrorSound();
+            el.classList.add('shake');
+            setTimeout(() => el.classList.remove('shake'), 400);
+        }
+        finish();
+    };
+
+    recognition.onerror = finish;
+    recognition.onend = finish;
+
+    function finish() {
+        isProcessing = false;
+        el.classList.remove('listening');
+        document.getElementById('hint-text').innerText = "点击汉字读一读";
+        clearTimeout(timer);
+    }
+}
+
+function playTts(text) {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN';
+    u.rate = 0.8;
+    speechSynthesis.speak(u);
+}
+
+function changePage(dir) {
+    const newPage = currentPage + dir;
+    if (newPage >= 0 && newPage < 3) {
+        currentPage = newPage;
+        render();
+    }
+}
+
+function showPageClearEffect() {
+    const totalCleared = DATA.every(d => clearedSet.has(d.char));
+    const title = totalCleared ? "🎉 终极挑战成功！" : "🌟 太棒了！";
+    const msg = totalCleared ? "90个汉字你全都认识啦！你是识字小状元！" : "这一页的字你都学会了，去下一页看看吧！";
+    
+    document.getElementById('modal-title').innerText = title;
+    document.getElementById('modal-msg').innerText = msg;
+    document.getElementById('modal').style.display = 'flex';
+}
+
+function closeModal() {
+    document.getElementById('modal').style.display = 'none';
+    if (currentPage < 2) changePage(1);
+}
+
+// 启动
+window.onload = render;
+</script>
+
+</body>
+</html>
